@@ -1,0 +1,81 @@
+// This is your Prisma schema file
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String        @id @default(uuid())
+  email            String        @unique
+  password         String
+  name             String?
+  pushSubscription Json?         @map("push_subscription")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  farms            FarmLocation[]
+  alertLogs        AlertLog[]
+
+  @@map("users")
+}
+
+model FarmLocation {
+  id           String         @id @default(uuid())
+  userId       String         @map("user_id")
+  name         String
+  lat          Float
+  lng          Float
+  elevation    Float?
+  description  String?
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weatherCache WeatherCache[]
+  alertLogs    AlertLog[]
+
+  @@map("farm_locations")
+}
+
+model WeatherCache {
+  id        String       @id @default(uuid())
+  farmId    String       @map("farm_id")
+  data      Json
+  fetchedAt DateTime     @default(now()) @map("fetched_at")
+  expiresAt DateTime     @map("expires_at")
+  farm      FarmLocation @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@map("weather_cache")
+}
+
+model AlertRule {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  condition   Json
+  severity    String   // LOW, MEDIUM, HIGH, CRITICAL
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("alert_rules")
+}
+
+model AlertLog {
+  id              String       @id @default(uuid())
+  farmId          String       @map("farm_id")
+  userId          String       @map("user_id")
+  ruleName        String       @map("rule_name")
+  severity        String
+  message         String
+  weatherSnapshot Json?        @map("weather_snapshot")
+  notified        Boolean      @default(false)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  farm            FarmLocation @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("alert_logs")
+}
